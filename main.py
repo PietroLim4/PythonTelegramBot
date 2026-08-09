@@ -3,7 +3,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 from dotenv import load_dotenv
 import os
 from weather import buscar_clima
-from currency import buscar_cota
+from currency import buscar_cotacao
 
 load_dotenv()
 
@@ -63,8 +63,8 @@ async def clima(update, context):
 
     await update.message.reply_text(mensagem)
 
-async def cotas(update, context):
-    dados = buscar_cota()
+async def cotacao(update, context):
+    dados = buscar_cotacao()
     mensagem = f"""
 💰 COTAÇÕES
 
@@ -75,7 +75,7 @@ async def cotas(update, context):
 
 async def hoje(update, context):
     dados1 = buscar_clima("São_Paulo")
-    dados2 = buscar_cota()
+    dados2 = buscar_cotacao()
     mensagem = f"""
 🌤️ {dados1["data"]} — {dados1["nome"]}
 
@@ -103,7 +103,7 @@ app = Application.builder().token(TOKEN).build()
 
 app.add_handler(CommandHandler("start", start))
 app.add_handler(CommandHandler("clima", clima))
-app.add_handler(CommandHandler("cotas", cotas))
+app.add_handler(CommandHandler("cotacao", cotacao))
 app.add_handler(CommandHandler("hoje", hoje))
 
 app.run_polling()

@@ -6,7 +6,7 @@ load_dotenv()
 
 KEY = os.getenv("CURRENCY_KEY")
 
-def  buscar_cota():
+def  buscar_cotacao():
     url=f"https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL?token={KEY}"
     resposta=requests.get(url)
     infos=resposta.json()

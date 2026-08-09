@@ -9,6 +9,8 @@ KEY = os.getenv("WEATHER_KEY")
 def buscar_clima(cidade):
     url=f"http://api.weatherapi.com/v1/forecast.json?key={KEY}&q={cidade}&days=3&lang=pt"
     resposta=requests.get(url)
+    if resposta.status_code != 200:
+        return None
     infos=resposta.json()
     partes = infos["forecast"]["forecastday"][0]["date"].split("-")
     data = f"{partes[2]}/{partes[1]}/{partes[0]}"

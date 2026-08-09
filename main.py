@@ -12,9 +12,10 @@ TOKEN = os.getenv("TELEGRAM_TOKEN")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
-    validacao = buscar_usuario(user_id)
-    if validacao == None:
+    usuario = buscar_usuario(user_id)
+    if usuario is None:
         criar_usuario(user_id)
+        usuario = buscar_usuario(user_id)
     mensagem = f"""
 👋 **Olá! Eu sou o DaylyInfoBot.**
 Seu pequeno resumo diário de **clima e cotações**, direto no Telegram.

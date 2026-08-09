@@ -45,7 +45,7 @@ Currently supported:
 Example:
 
 ```text
-/cotas
+/cotacao
 
 💰 COTAÇÕES
 

@@ -1,14 +1,15 @@
 from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import Application, CommandHandler, ContextTypes, ConversationHandler, MessageHandler, filters
 from dotenv import load_dotenv
 import os
 from weather import buscar_clima
 from currency import buscar_cotacao
-from database import criar_tabela, criar_usuario, buscar_usuario
+from database import criar_tabela, criar_usuario, buscar_usuario, salvar_cidade
 
 load_dotenv()
 
 TOKEN = os.getenv("TELEGRAM_TOKEN")
+ESPERANDO_CIDADE = 1
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -30,7 +31,7 @@ Confira as principais cotações de moedas como dólar e euro.
 Receba automaticamente, no horário que escolher, um resumo completo com clima e cotações.
 
 **Como começar?**
-Primeiro, defina sua cidade usando /local.
+Primeiro, defina sua cidade.
 
 Depois você pode usar:
 /clima — previsão do tempo  
@@ -44,17 +45,37 @@ Depois você pode usar:
 *Informação útil, todos os dias.*
     """
     await update.message.reply_text(mensagem, parse_mode="Markdown")
+    if usuario[1] is None:
+        await update.message.reply_text(
+            "⚠️ Você não tem cidade salva.\n"
+            "Digite a cidade que você quer receber informações sobre:"
+        )
+    return ESPERANDO_CIDADE
+
+async def receber_cidade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    cidade = update.message.text
+    user_id = update.effective_user.id
+
+    dados = buscar_clima(cidade)
+
+    if dados is None:
+        await update.message.reply_text(
+            "❌ Não encontrei essa cidade. Tente novamente."
+        )
+        return ESPERANDO_CIDADE
+
+    salvar_cidade(user_id, dados["nome"])
+
+    await update.message.reply_text(
+        f"✅ Cidade definida como {dados['nome']}!"
+    )
+
+    return ConversationHandler.END
 
 async def clima(update, context):
-    if not context.args:
-        await update.message.reply_text(
-            "📍 Informe uma cidade.\n\n"
-            "Exemplo: /clima São Paulo"
-        )
-        return
-
-    cidade = " ".join(context.args)
-
+    user_id = update.effective_user.id
+    usuario = buscar_usuario(user_id)
+    cidade = usuario[1]
     dados = buscar_clima(cidade)
 
     mensagem = f"""
@@ -79,7 +100,10 @@ async def cotacao(update, context):
     await update.message.reply_text(mensagem)
 
 async def hoje(update, context):
-    dados1 = buscar_clima("São_Paulo")
+    user_id = update.effective_user.id
+    usuario = buscar_usuario(user_id)
+    cidade = usuario[1]
+    dados1 = buscar_clima(cidade)
     dados2 = buscar_cotacao()
     mensagem = f"""
 🌤️ {dados1["data"]} — {dados1["nome"]}
@@ -103,6 +127,13 @@ async def hoje(update, context):
 🇪🇺 EUR → R$~{dados2["euro"]}
 """
     await update.message.reply_text(mensagem)
+
+async def local(update, context):
+    mensagem = """
+Digite um novo local para receber informações sobre:
+Envie /cancelar para cancelar"""
+    await update.message.reply_text(mensagem)
+    return ESPERANDO_CIDADE
 
 async def ajuda(update, context):
     mensagem = """
@@ -129,12 +160,34 @@ Mostra esta mensagem.
     
     await update.message.reply_text(mensagem)
 
+async def cancelar(update, context):
+    await update.message.reply_text("❌ Alteração de local cancelada.")
+    return ConversationHandler.END
+
 app = Application.builder().token(TOKEN).build()
 
-app.add_handler(CommandHandler("start", start))
+conversa = ConversationHandler(
+    entry_points=[
+        CommandHandler("start", start),
+        CommandHandler("local", local)
+    ],
+
+    states={
+        ESPERANDO_CIDADE: [
+            MessageHandler(
+                filters.TEXT & ~filters.COMMAND,
+                receber_cidade
+            )
+        ]
+    },
+
+    fallbacks=[CommandHandler("cancelar", cancelar)]
+)
+app.add_handler(conversa)
 app.add_handler(CommandHandler("clima", clima))
 app.add_handler(CommandHandler("cotacao", cotacao))
 app.add_handler(CommandHandler("hoje", hoje))
+app.add_handler(CommandHandler("local", local))
 app.add_handler(CommandHandler("ajuda", ajuda))
 
 criar_tabela()

@@ -181,16 +181,16 @@ The current version is only the foundation of the project.
 
 Planned improvements include:
 
+* [ ] 🗄️ Add SQLite database for user data
 * [ ] 📍 Save each user's preferred location
 * [ ] 🔄 Add a command to change the saved location
-* [ ] 🗄️ Add SQLite database for user data
 * [ ] 📰 Improve the complete daily summary
-* [ ] 🌦️ Add weather images based on current conditions
-* [ ] 💰 Expand currency information
 * [ ] ⏰ Allow users to configure a daily summary time
 * [ ] 🔔 Enable and disable automatic daily messages
 * [ ] 🎛️ Add Telegram buttons and interactive menus
 * [ ] ⚠️ Improve error handling and invalid location messages
+* [ ] 🌦️ Add weather images based on current conditions
+* [ ] 💰 Expand currency information
 * [ ] 🌐 Deploy the bot so it can run continuously
 * [ ] 📱 Improve the overall Telegram user experience
 

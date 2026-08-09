@@ -47,3 +47,18 @@ def buscar_usuario(telegram_id):
     conexao.close()
 
     return usuario
+
+def salvar_cidade(telegram_id, cidade):
+    conexao = sqlite3.connect("bot.db")
+
+    conexao.execute(
+        """
+        UPDATE users
+        SET cidade = ?
+        WHERE telegram_id = ?
+        """,
+        (cidade, telegram_id)
+    )
+
+    conexao.commit()
+    conexao.close()

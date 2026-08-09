@@ -181,9 +181,9 @@ The current version is only the foundation of the project.
 
 Planned improvements include:
 
-* [ ] 🗄️ Add SQLite database for user data
-* [ ] 📍 Save each user's preferred location
-* [ ] 🔄 Add a command to change the saved location
+* [X] 🗄️ Add SQLite database for user data
+* [X] 📍 Save each user's preferred location
+* [X] 🔄 Add a command to change the saved location
 * [ ] 📰 Improve the complete daily summary
 * [ ] ⏰ Allow users to configure a daily summary time
 * [ ] 🔔 Enable and disable automatic daily messages

@@ -29,3 +29,21 @@ def criar_tabela():
 
     conexao.commit()
     conexao.close()
+
+def buscar_usuario(telegram_id):
+    conexao = sqlite3.connect("bot.db")
+
+    cursor = conexao.execute(
+        """
+        SELECT *
+        FROM users
+        WHERE telegram_id = ?
+        """,
+        (telegram_id,)
+    )
+
+    usuario = cursor.fetchone()
+
+    conexao.close()
+
+    return usuario

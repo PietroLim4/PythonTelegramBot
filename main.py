@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 import os
 from weather import buscar_clima
 from currency import buscar_cotacao
-from database import criar_tabela, criar_usuario
+from database import criar_tabela, criar_usuario, buscar_usuario
 
 load_dotenv()
 
@@ -12,8 +12,9 @@ TOKEN = os.getenv("TELEGRAM_TOKEN")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
-    criar_usuario(user_id)
-
+    validacao = buscar_usuario(user_id)
+    if validacao == None:
+        criar_usuario(user_id)
     mensagem = f"""
 👋 **Olá! Eu sou o DaylyInfoBot.**
 Seu pequeno resumo diário de **clima e cotações**, direto no Telegram.
@@ -41,7 +42,6 @@ Depois você pode usar:
 🌤️ **DaylyInfoBot**  
 *Informação útil, todos os dias.*
     """
-    
     await update.message.reply_text(mensagem, parse_mode="Markdown")
 
 async def clima(update, context):
@@ -103,12 +103,38 @@ async def hoje(update, context):
 """
     await update.message.reply_text(mensagem)
 
+async def ajuda(update, context):
+    mensagem = """
+🤖 DaylyInfoBot — Ajuda
+
+/clima
+Veja o clima da sua cidade.
+
+/cotacao
+Veja as principais cotações.
+
+/hoje
+Veja o resumo completo.
+
+/local
+Defina ou altere sua cidade.
+
+/diario
+Configure seu resumo diário.
+
+/ajuda
+Mostra esta mensagem.
+"""
+    
+    await update.message.reply_text(mensagem)
+
 app = Application.builder().token(TOKEN).build()
 
 app.add_handler(CommandHandler("start", start))
 app.add_handler(CommandHandler("clima", clima))
 app.add_handler(CommandHandler("cotacao", cotacao))
 app.add_handler(CommandHandler("hoje", hoje))
+app.add_handler(CommandHandler("ajuda", ajuda))
 
 criar_tabela()
 app.run_polling()

@@ -62,3 +62,51 @@ def salvar_cidade(telegram_id, cidade):
 
     conexao.commit()
     conexao.close()
+
+def ativar_diario(telegram_id):
+    conexao = sqlite3.connect("bot.db")
+
+    conexao.execute(
+        """
+        UPDATE users
+        SET diario_ativo = 1
+        WHERE telegram_id = ?
+        """,
+        (telegram_id,)
+    )
+
+    conexao.commit()
+    conexao.close()
+
+
+def desativar_diario(telegram_id):
+    conexao = sqlite3.connect("bot.db")
+
+    conexao.execute(
+        """
+        UPDATE users
+        SET diario_ativo = 0
+        WHERE telegram_id = ?
+        """,
+        (telegram_id,)
+    )
+
+    conexao.commit()
+    conexao.close()
+
+def buscar_usuarios_diario():
+    conexao = sqlite3.connect("bot.db")
+
+    cursor = conexao.execute(
+        """
+        SELECT telegram_id, cidade
+        FROM users
+        WHERE diario_ativo = 1
+        """
+    )
+
+    usuarios = cursor.fetchall()
+
+    conexao.close()
+
+    return usuarios

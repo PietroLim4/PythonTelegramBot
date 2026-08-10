@@ -4,7 +4,9 @@ from dotenv import load_dotenv
 import os
 from weather import buscar_clima
 from currency import buscar_cotacao
-from database import criar_tabela, criar_usuario, buscar_usuario, salvar_cidade
+from database import criar_tabela, criar_usuario, buscar_usuario, salvar_cidade, ativar_diario, desativar_diario, buscar_usuarios_diario
+from datetime import time
+from zoneinfo import ZoneInfo
 
 load_dotenv()
 
@@ -135,6 +137,79 @@ Envie /cancelar para cancelar"""
     await update.message.reply_text(mensagem)
     return ESPERANDO_CIDADE
 
+async def diario(update, context):
+    user_id = update.effective_user.id
+    usuario = buscar_usuario(user_id)
+    if usuario[2] == 0:
+        mensagem = """
+📅 Resumo diário
+
+Status: ❌ Desativado
+
+Para ativar, use:
+/ativar"""
+    elif usuario[2] == 1:
+        mensagem = """
+📅 Resumo diário
+
+Status: ✅ Ativo
+
+Para desativar, use:
+/desativar"""
+    await update.message.reply_text(mensagem)
+
+async def ativar(update, context):
+    user_id = update.effective_user.id
+
+    ativar_diario(user_id)
+
+    await update.message.reply_text(
+        "✅ Resumo diário ativo!\n"
+        "Você receberá seu resumo todos os dias às 08:00."
+    )
+
+async def desativar(update, context):
+    user_id = update.effective_user.id
+
+    desativar_diario(user_id)
+
+    await update.message.reply_text(
+        "❌ Resumo diário desativado."
+    )
+
+async def enviar_diario(context):
+    usuarios = buscar_usuarios_diario()
+
+    for usuario in usuarios:
+        user_id = usuario[0]
+        cidade = usuario[1]
+
+        clima = buscar_clima(cidade)
+        cotacao = buscar_cotacao()
+
+        mensagem = f"""
+🌅 BOM DIA!
+
+🌤️ CLIMA — {clima["nome"]}
+
+🌡️ {clima["temperatura"]}°C
+☁️ {clima["condicao"]}
+💧 Umidade: {clima["umidade"]}%
+🌧️ Chuva: {clima["chance_chuva"]}%
+
+━━━━━━━━━━━━━━
+
+💰 COTAÇÕES
+
+🇺🇸 USD → R$ {cotacao["dolar"]}
+🇪🇺 EUR → R$ {cotacao["euro"]}
+"""
+
+        await context.bot.send_message(
+            chat_id=user_id,
+            text=mensagem
+        )
+
 async def ajuda(update, context):
     mensagem = """
 🤖 DaylyInfoBot — Ajuda
@@ -153,6 +228,12 @@ Defina ou altere sua cidade.
 
 /diario
 Configure seu resumo diário.
+
+/ativar
+Ativa seu resumo diário.
+
+/desativar
+Desativa seu resumo diário.
 
 /ajuda
 Mostra esta mensagem.
@@ -188,7 +269,15 @@ app.add_handler(CommandHandler("clima", clima))
 app.add_handler(CommandHandler("cotacao", cotacao))
 app.add_handler(CommandHandler("hoje", hoje))
 app.add_handler(CommandHandler("local", local))
+app.add_handler(CommandHandler("diario", diario))
+app.add_handler(CommandHandler("ativar", ativar))
+app.add_handler(CommandHandler("desativar", desativar))
 app.add_handler(CommandHandler("ajuda", ajuda))
+
+app.job_queue.run_daily(
+    enviar_diario,
+    time(hour=8, minute=0, tzinfo=ZoneInfo("America/Sao_Paulo"))
+)
 
 criar_tabela()
 app.run_polling()

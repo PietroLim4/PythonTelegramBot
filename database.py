@@ -1,20 +1,5 @@
 import sqlite3
 
-
-def criar_usuario(telegram_id):
-    conexao = sqlite3.connect("bot.db")
-
-    conexao.execute(
-        """
-        INSERT OR IGNORE INTO users (telegram_id)
-        VALUES (?)
-        """,
-        (telegram_id,)
-    )
-
-    conexao.commit()
-    conexao.close()
-
 def criar_tabela():
     conexao = sqlite3.connect("bot.db")
 
@@ -26,6 +11,20 @@ def criar_tabela():
             horario TEXT
         )
     """)
+
+    conexao.commit()
+    conexao.close()
+
+def criar_usuario(telegram_id):
+    conexao = sqlite3.connect("bot.db")
+
+    conexao.execute(
+        """
+        INSERT OR IGNORE INTO users (telegram_id)
+        VALUES (?)
+        """,
+        (telegram_id,)
+    )
 
     conexao.commit()
     conexao.close()
@@ -69,7 +68,8 @@ def ativar_diario(telegram_id):
     conexao.execute(
         """
         UPDATE users
-        SET diario_ativo = 1
+        SET diario_ativo = 1,
+            horario = COALESCE(horario, '08:00')
         WHERE telegram_id = ?
         """,
         (telegram_id,)
@@ -94,7 +94,22 @@ def desativar_diario(telegram_id):
     conexao.commit()
     conexao.close()
 
-def buscar_usuarios_diario():
+def salvar_horario(telegram_id, horario):
+    conexao = sqlite3.connect("bot.db")
+
+    conexao.execute(
+        """
+        UPDATE users
+        SET horario = ?
+        WHERE telegram_id = ?
+        """,
+        (horario, telegram_id)
+    )
+
+    conexao.commit()
+    conexao.close()
+
+def buscar_usuarios_diario(horario):
     conexao = sqlite3.connect("bot.db")
 
     cursor = conexao.execute(
@@ -102,7 +117,9 @@ def buscar_usuarios_diario():
         SELECT telegram_id, cidade
         FROM users
         WHERE diario_ativo = 1
-        """
+        AND horario = ?
+        """,
+        (horario,)
     )
 
     usuarios = cursor.fetchall()

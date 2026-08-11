@@ -4,14 +4,15 @@ from dotenv import load_dotenv
 import os
 from weather import buscar_clima
 from currency import buscar_cotacao
-from database import criar_tabela, criar_usuario, buscar_usuario, salvar_cidade, ativar_diario, desativar_diario, buscar_usuarios_diario
-from datetime import time
+from database import criar_tabela, criar_usuario, buscar_usuario, salvar_cidade, ativar_diario, desativar_diario, buscar_usuarios_diario, salvar_horario
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 load_dotenv()
 
 TOKEN = os.getenv("TELEGRAM_TOKEN")
 ESPERANDO_CIDADE = 1
+ESPERANDO_HORARIO = 2
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -33,7 +34,8 @@ Confira as principais cotações de moedas como dólar e euro.
 Receba automaticamente, no horário que escolher, um resumo completo com clima e cotações.
 
 **Como começar?**
-Primeiro, defina sua cidade.
+Defina sua cidade quando o bot solicitar.
+Depois, use os comandos abaixo para consultar suas informações.
 
 Depois você pode usar:
 /clima — previsão do tempo  
@@ -77,6 +79,14 @@ async def receber_cidade(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def clima(update, context):
     user_id = update.effective_user.id
     usuario = buscar_usuario(user_id)
+
+    if usuario is None or usuario[1] is None:
+        await update.message.reply_text(
+            "⚠️ Você ainda não tem uma cidade definida.\n"
+            "Use /local para definir uma."
+        )
+        return
+    
     cidade = usuario[1]
     dados = buscar_clima(cidade)
 
@@ -104,6 +114,14 @@ async def cotacao(update, context):
 async def hoje(update, context):
     user_id = update.effective_user.id
     usuario = buscar_usuario(user_id)
+
+    if usuario is None or usuario[1] is None:
+        await update.message.reply_text(
+            "⚠️ Você ainda não tem uma cidade definida.\n"
+            "Use /local para definir uma."
+        )
+        return
+
     cidade = usuario[1]
     dados1 = buscar_clima(cidade)
     dados2 = buscar_cotacao()
@@ -140,6 +158,7 @@ Envie /cancelar para cancelar"""
 async def diario(update, context):
     user_id = update.effective_user.id
     usuario = buscar_usuario(user_id)
+    horario = usuario[3]
     if usuario[2] == 0:
         mensagem = """
 📅 Resumo diário
@@ -149,23 +168,30 @@ Status: ❌ Desativado
 Para ativar, use:
 /ativar"""
     elif usuario[2] == 1:
-        mensagem = """
+        mensagem = f"""
 📅 Resumo diário
 
 Status: ✅ Ativo
+Horário: {horario}
 
 Para desativar, use:
-/desativar"""
+/desativar
+
+Para alterar o horário, use:
+/horario
+"""
     await update.message.reply_text(mensagem)
 
 async def ativar(update, context):
     user_id = update.effective_user.id
-
     ativar_diario(user_id)
+    usuario = buscar_usuario(user_id)
+    horario = usuario[3]
 
     await update.message.reply_text(
-        "✅ Resumo diário ativo!\n"
-        "Você receberá seu resumo todos os dias às 08:00."
+        f"✅ Resumo diário ativo!\n"
+        f"Você receberá seu resumo todos os dias às {horario}.\n"
+        f"Para trocar o horário, use /horario."
     )
 
 async def desativar(update, context):
@@ -177,15 +203,57 @@ async def desativar(update, context):
         "❌ Resumo diário desativado."
     )
 
+async def horario(update, context):
+
+    await update.message.reply_text(
+        "⏰ Digite o horário que você deseja receber o resumo.\n\n"
+        "Use o formato HH:MM.\n"
+        "Exemplo: 07:30\n\n"
+        "Envie /cancelar para cancelar."
+    )
+
+    return ESPERANDO_HORARIO
+
+async def receber_horario(update, context):
+    horario = update.message.text
+
+    try:
+        datetime.strptime(horario, "%H:%M")
+    except ValueError:
+        await update.message.reply_text(
+            "❌ Horário inválido.\n"
+            "Use o formato HH:MM.\n"
+            "Exemplo: 07:30"
+        )
+        return ESPERANDO_HORARIO
+
+    user_id = update.effective_user.id
+
+    salvar_horario(user_id, horario)
+
+    await update.message.reply_text(
+        f"✅ Horário alterado!\n"
+        f"Você receberá seu resumo diariamente às {horario}."
+    )
+
+    return ConversationHandler.END
+
 async def enviar_diario(context):
-    usuarios = buscar_usuarios_diario()
+    agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    horario_atual = agora.strftime("%H:%M")
+
+    usuarios = buscar_usuarios_diario(horario_atual)
+
+    if not usuarios:
+        return
+
+    cotacao = buscar_cotacao()
 
     for usuario in usuarios:
         user_id = usuario[0]
         cidade = usuario[1]
 
         clima = buscar_clima(cidade)
-        cotacao = buscar_cotacao()
 
         mensagem = f"""
 🌅 BOM DIA!
@@ -235,6 +303,12 @@ Ativa seu resumo diário.
 /desativar
 Desativa seu resumo diário.
 
+/horario
+Altera o horário do resumo diário.
+
+/cancelar
+Cancela uma operação em andamento.
+
 /ajuda
 Mostra esta mensagem.
 """
@@ -242,7 +316,9 @@ Mostra esta mensagem.
     await update.message.reply_text(mensagem)
 
 async def cancelar(update, context):
-    await update.message.reply_text("❌ Alteração de local cancelada.")
+    await update.message.reply_text(
+        "❌ Operação cancelada."
+    )
     return ConversationHandler.END
 
 app = Application.builder().token(TOKEN).build()
@@ -250,33 +326,40 @@ app = Application.builder().token(TOKEN).build()
 conversa = ConversationHandler(
     entry_points=[
         CommandHandler("start", start),
-        CommandHandler("local", local)
+        CommandHandler("local", local),
+        CommandHandler("horario", horario)
     ],
-
     states={
         ESPERANDO_CIDADE: [
             MessageHandler(
                 filters.TEXT & ~filters.COMMAND,
                 receber_cidade
             )
+        ],
+
+        ESPERANDO_HORARIO: [
+            MessageHandler(
+                filters.TEXT & ~filters.COMMAND,
+                receber_horario
+            )
         ]
     },
-
-    fallbacks=[CommandHandler("cancelar", cancelar)]
+    fallbacks=[
+        CommandHandler("cancelar", cancelar)
+    ]
 )
 app.add_handler(conversa)
 app.add_handler(CommandHandler("clima", clima))
 app.add_handler(CommandHandler("cotacao", cotacao))
 app.add_handler(CommandHandler("hoje", hoje))
-app.add_handler(CommandHandler("local", local))
 app.add_handler(CommandHandler("diario", diario))
 app.add_handler(CommandHandler("ativar", ativar))
 app.add_handler(CommandHandler("desativar", desativar))
 app.add_handler(CommandHandler("ajuda", ajuda))
-
-app.job_queue.run_daily(
+app.job_queue.run_repeating(
     enviar_diario,
-    time(hour=8, minute=0, tzinfo=ZoneInfo("America/Sao_Paulo"))
+    interval=60,
+    first=0
 )
 
 criar_tabela()
